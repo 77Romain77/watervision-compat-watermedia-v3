@@ -28,7 +28,15 @@ public class WaterVisionClient {
 
     @OnlyIn(Dist.CLIENT)
     public static void openScreen(final String source, final int volume, final float speed, final boolean stretchVideo, final float gameFadeDuration, final float videoFadeDuration, final boolean controls, final boolean exit) {
-        Minecraft.getInstance().setScreen(new VisionScreen(uri, volume, speed, stretchVideo, gameFadeDuration, videoFadeDuration, controls, exit));
+        final Minecraft client = Minecraft.getInstance();
+        final URI uri;
+        try {
+            uri = VideoSource.resolve(client.gameDirectory.toPath(), source);
+        } catch (final IOException | IllegalArgumentException exception) {
+            client.getChatListener().handleSystemMessage(Component.literal(exception.getMessage()), false);
+            return;
+        }
+        client.setScreen(new VisionScreen(uri, volume, speed, stretchVideo, gameFadeDuration, videoFadeDuration, controls, exit));
     }
 
     @OnlyIn(Dist.CLIENT)
