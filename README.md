@@ -1,71 +1,28 @@
-# WaterVision — WaterMedia 3.0.0.23 compatibility branch
+# WaterVision TFOT - WaterMedia 3.0.4
 
-WaterVision is a Minecraft Forge 1.20.1 mod used to play fullscreen cinematic videos and video overlays in-game through commands.
-
-This branch targets **WaterMedia 3.0.0.23** and keeps the TFOT cinematic improvements developed on the 3.0.0.21 branch.
+WaterVision plays fullscreen cinematics and video overlays in Minecraft Forge 1.20.1.
 
 ## Target environment
 
-```text
-Minecraft Forge 1.20.1
-WaterMedia 3.0.0.23
-A WaterMedia Binaries build compatible with WaterMedia 3.0.0.23
-Optional: Simple Voice Chat 1.20.1-2.6.16 / voicechat_api 2.6.13+
-Optional: RegionMusic Client with RegionMusicClientApi
-```
+- Minecraft 1.20.1, Forge 47.4.6 in development, Java 17.
+- WaterMedia 3.0.4 and WaterMedia Binaries 3.0.4 on the client.
+- WaterVision TFOT on the client and on the server that sends playback commands.
+- Optional: Simple Voice Chat 1.20.1-2.6.16 / voicechat_api 2.6.13+ and RegionMusic Client.
 
-The WaterMedia dependency is deliberately restricted to:
+The client dependency on WaterMedia is pinned to 3.0.4; test subsequent releases before widening it. FFmpeg Binaries is required client-side only. Do not mix the former 3.0.0.23 jars with this build.
 
-```text
-[3.0.0.23,3.0.0.24)
-```
+## WaterMedia 3.0.4 migration
 
-WaterMedia 3.0.0.22 and 3.0.0.23 introduced binary-breaking API changes. Pinning the range prevents Forge from loading this build with a future incompatible version without recompiling WaterVision.
-
-## Branch status
-
-- Forge 1.20.1 compilation: passing.
-- WaterMedia 3.0.0.23 API migration: complete.
-- Runtime validation in the TFOT modpack: required before production deployment.
-- Older WaterMedia compatibility branches remain untouched.
-
-Expected fullscreen cinematic build tag:
-
-```text
-[cinematic-ui-watermedia-023-sequential-loading]
-```
-
-Expected overlay build tag:
-
-```text
-[overlay-watermedia-023-debug]
-```
-
-Expected proxy build tag:
-
-```text
-[streaming-proxy-004]
-```
-
-## WaterMedia 3.0.0.23 migration
-
-The fullscreen player and overlay now use the current API:
-
-- `MediaAPI.mrl(URI)` instead of the removed `MediaAPI.getMRL(URI)`.
-- `MediaAPI.createPlayer(...)` for player creation.
-- `MediaAPI.glEngine(Thread, Executor)` instead of `GLEngine.Builder`.
-- `MediaAPI.alEngine()` instead of `ALEngine.buildDefault()`.
-- The boolean results returned by `start()` and `startPaused()` are checked.
-- A refused fullscreen startup enters the existing proxy/cache fallback chain.
-- A refused overlay startup closes the overlay cleanly and reports the failure.
-
-WaterMedia now owns the OpenGL state handling used by its video engine. WaterVision no longer provides manual `GlStateManager` callbacks to `GLEngine`.
+- Fullscreen and overlay playback use `PlayerAPI`; FFmpeg readiness uses `CodecsAPI`.
+- WaterMedia controls hardware decoding and its fallback to software. If black frames persist on a particular GPU, compare against `hardwareAccel = false` under `[codecs.ffmpeg]` in the client's `config/watermedia.toml`, with the game restarted.
+- WaterVision honors WaterMedia's blocked status. When a WaterMedia site list is enabled, WaterVision defers to the native player for remote URLs so it cannot change the site being checked by sending the media through localhost or a file.
+- Existing commands, packet formats and cinematic UI are retained. The local-file smoke test uses the existing client command with a file URI; it does not add a catalog or a new command.
 
 ## Fullscreen cinematic features
 
 ### HTTP proxy and persistent cache
 
-WaterVision keeps the existing fallback chain for direct remote videos:
+With WaterMedia site lists disabled, WaterVision keeps the existing fallback chain for direct remote videos:
 
 ```text
 1. Check for a valid local cache before opening any remote player (validation capped at 5 seconds).
@@ -99,6 +56,7 @@ Cache HTTP connections are bounded to 5 seconds and complete downloads to 10 min
 
 Run `bash scripts/test-network.sh` with Java 17 for the local HTTP regression tests.
 Full rendering and native WaterMedia behavior still require in-game testing.
+Use `/playvideoclient "file:///C:/test/intro.mp4"` (adjust for your OS and file path) for a local smoke test.
 
 ### Playback controls
 
@@ -174,7 +132,7 @@ Plays a fullscreen video only on the local client.
 
 Before deploying this branch, test:
 
-1. Client startup with WaterMedia 3.0.0.23 and its compatible binaries.
+1. Client startup with WaterMedia 3.0.4 and Binaries 3.0.4.
 2. A direct remote MP4.
 3. A cached MP4.
 4. Proxy fallback and complete-download fallback.
@@ -190,10 +148,10 @@ Before deploying this branch, test:
 Useful successful log entries include:
 
 ```text
-WaterVision player created [cinematic-ui-watermedia-023-sequential-loading]
-WaterVision player resume requested [cinematic-ui-watermedia-023-sequential-loading]
-WaterVision first frame ready [cinematic-ui-watermedia-023-sequential-loading]
-WaterVision first video texture rendered [cinematic-ui-watermedia-023-sequential-loading]
+WaterVision player created [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision player resumed [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision first frame ready [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision first video texture rendered [cinematic-ui-watermedia-304-sequential-loading]
 WaterVision RegionMusic compatibility enabled
 WaterVision RegionMusic pause: active=true
 WaterVision RegionMusic pause: active=false

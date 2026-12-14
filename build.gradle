@@ -94,8 +94,9 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraftversion}-${forgeversion}"
     annotationProcessor "net.fabricmc:sponge-mixin:${mixin_fabric_version}+mixin.${mixin_version}"
 
-    // WaterMedia 3.0.0.23 is a binary-breaking update and must be compiled explicitly.
-    implementation fg.deobf("maven.modrinth:G922NeHS:FdCZ5Rxq")
+    // Stable V3 API and matching native runtime for Forge development runs.
+    implementation fg.deobf("maven.modrinth:G922NeHS:${watermediaartifact}")
+    runtimeOnly fg.deobf("maven.modrinth:4997XcoK:${watermediabinariesartifact}")
 
     // Optional at runtime. When Simple Voice Chat is installed, WaterVision cancels
     // received voice audio while a fullscreen cinematic is active.

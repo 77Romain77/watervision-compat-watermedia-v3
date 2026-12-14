@@ -1,3 +1,9 @@
+# RELEASE 1.2.0
+- Port fullscreen and overlay playback to WaterMedia 3.0.4.
+- Require the matching WaterMedia Binaries generation on clients.
+- Keep sequential streaming and cache fallbacks and honor WaterMedia site lists.
+- Use WaterMedia's native hardware and software decoder selection.
+
 # RELEASE 1.1.1
 - Keep native WaterMedia streaming first after checking the local cache.
 - Remove background cache downloads competing with streaming.

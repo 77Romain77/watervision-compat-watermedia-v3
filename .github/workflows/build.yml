@@ -8,6 +8,7 @@ on:
       - watermedia-3.0.0.17-compat
       - watermedia-3.0.0.21-compat
       - watermedia-3.0.0.23-compat
+      - watermedia-3.0.4-compat
   pull_request:
     branches:
       - 1.20.1

@@ -13,11 +13,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
-import org.watermedia.api.media.MRL;
-import org.watermedia.api.media.MediaAPI;
-import org.watermedia.api.media.engines.ALEngine;
-import org.watermedia.api.media.engines.GLEngine;
-import org.watermedia.api.media.players.MediaPlayer;
+import org.watermedia.WaterMediaConfig;
+import org.watermedia.api.codecs.CodecsAPI;
+import org.watermedia.api.player.MRL;
+import org.watermedia.api.player.PlayerAPI;
+import org.watermedia.api.player.ALEngine;
+import org.watermedia.api.player.GLEngine;
+import org.watermedia.api.player.MediaPlayer;
 
 import java.io.IOException;
 import java.net.URI;
@@ -28,7 +30,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 
 public class VisionScreen extends Screen {
-    private static final String BUILD_TAG = "cinematic-ui-watermedia-023-sequential-loading";
+    private static final String BUILD_TAG = "cinematic-ui-watermedia-304-sequential-loading";
     private static final ResourceLocation TEXTURE = ResourceLocation.tryBuild("watervision", "video_texture");
     private static final int TIPS_AUTO_HIDE_TICKS = 200;
     private static final int VOLUME_OVERLAY_TICKS = 20;
@@ -107,7 +109,8 @@ public class VisionScreen extends Screen {
         this.videoBackground = new FadeBackground(videoFadeDuration);
         this.videoBackground.forceFadeIn();
         this.mediaCache = new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"));
-        if (this.isRemoteHttpUri(uri)) {
+        // A cache file cannot stand in for the origin's site-list decision.
+        if (this.isRemoteHttpUri(uri) && !siteListsEnabled()) {
             this.startCacheTask(() -> {
                 try {
                     final URI cached = this.mediaCache.findCached(uri);
@@ -120,14 +123,20 @@ public class VisionScreen extends Screen {
                 }
             });
         } else {
-            this.mrl = MediaAPI.mrl(this.playbackUri);
+            this.mrl = PlayerAPI.mrl(this.playbackUri);
         }
         Minecraft.getInstance().getSoundManager().pause();
         WaterVision.LOGGER.info("WaterVision screen opened [{}] for {}", BUILD_TAG, this.uri);
         WaterVision.LOGGER.info("WaterVision cinematic volume [{}]: command={} client={} effective={} controls={} exit={}", BUILD_TAG, this.commandVolume, this.clientVolume, this.effectiveVolume(), this.controls, this.exit);
     }
 
+    private static boolean siteListsEnabled() {
+        return WaterMediaConfig.player.whitelist.enable || WaterMediaConfig.player.blacklist.enable;
+    }
+
     private boolean attemptPlaybackFallback(final String reason) {
+        if ((this.mrl != null && this.mrl.status() == MRL.Status.BLOCKED)
+                || (this.isRemoteHttpUri(this.uri) && siteListsEnabled())) return false;
         if (this.cachedPlayback) {
             this.cachedPlayback = false;
             this.releasePlayerOnly();
@@ -157,7 +166,7 @@ public class VisionScreen extends Screen {
         this.mrlReloadAttempted = true;
         this.mrlWaitTicks = 0;
         try {
-            this.mrl.reload();
+            this.mrl = this.mrl.reload();
             WaterVision.LOGGER.warn("WaterVision MRL reload requested [{}]: reason={}, uri={}", BUILD_TAG, reason, this.playbackUri);
             return true;
         } catch (final RuntimeException exception) {
@@ -167,11 +176,11 @@ public class VisionScreen extends Screen {
     }
 
     private boolean ensureMediaBackendReady() {
-        if (MediaAPI.ffmpegError()) {
+        if (CodecsAPI.ffmpegError()) {
             this.failMediaBackend("ffmpeg-error");
             return false;
         }
-        if (MediaAPI.ffmpegLoaded()) {
+        if (CodecsAPI.ffmpegLoaded()) {
             this.ffmpegWaitTicks = 0;
             return true;
         }
@@ -191,7 +200,7 @@ public class VisionScreen extends Screen {
         }
         this.failedToCreatePlayer = true;
         WaterVision.LOGGER.error("WaterVision media backend unavailable [{}]: reason={}, ffmpegLoaded={}, ffmpegError={}, uri={}",
-                BUILD_TAG, reason, MediaAPI.ffmpegLoaded(), MediaAPI.ffmpegError(), this.playbackUri);
+                BUILD_TAG, reason, CodecsAPI.ffmpegLoaded(), CodecsAPI.ffmpegError(), this.playbackUri);
         this.status = Status.CLOSING_VIDEO;
     }
 
@@ -237,6 +246,12 @@ public class VisionScreen extends Screen {
         }
 
         this.mrlWaitTicks = 0;
+        if (mrlStatus == MRL.Status.BLOCKED) {
+            Minecraft.getInstance().getChatListener().handleSystemMessage(
+                    Component.literal("Cette vidéo est bloquée par WaterMedia."), true);
+            this.failBeforePlayer("mrl-blocked", mrlStatus);
+            return;
+        }
         if (mrlStatus != MRL.Status.LOADED) {
             if (this.attemptPlaybackFallback("mrl-status-" + mrlStatus)) return;
             this.failBeforePlayer("mrl-status-" + mrlStatus, mrlStatus);
@@ -244,7 +259,7 @@ public class VisionScreen extends Screen {
         }
         this.mrlReloadAttempted = false;
 
-        this.videoPlayer = MediaAPI.createPlayer(this.mrl, this::createGfxEngine, this::createSfxEngine);
+        this.videoPlayer = PlayerAPI.player(this.mrl, this::createGfxEngine, this::createSfxEngine);
         if (this.videoPlayer == null) {
             if (this.attemptPlaybackFallback("create-player-null")) return;
             this.failedToCreatePlayer = true;
@@ -279,11 +294,11 @@ public class VisionScreen extends Screen {
     }
 
     private GLEngine createGfxEngine() {
-        return MediaAPI.glEngine(Thread.currentThread(), Minecraft.getInstance());
+        return PlayerAPI.glEngine(Thread.currentThread(), Minecraft.getInstance());
     }
 
     private ALEngine createSfxEngine() {
-        return MediaAPI.alEngine();
+        return PlayerAPI.alEngine();
     }
 
     @Override
@@ -580,7 +595,7 @@ public class VisionScreen extends Screen {
         this.resetPlayerStateForNewMrl();
         try {
             this.playbackUri = VisionStreamingProxy.proxy(this.uri);
-            this.mrl = MediaAPI.mrl(this.playbackUri);
+            this.mrl = PlayerAPI.mrl(this.playbackUri);
             this.mrlWaitTicks = 0;
             this.mrlReloadAttempted = false;
         } catch (final IOException exception) {
@@ -637,7 +652,7 @@ public class VisionScreen extends Screen {
             final URI fallbackUri = completedFuture.join();
             this.playbackUri = fallbackUri;
             this.cachedPlayback = !this.fullDownloadFallbackAttempted && "file".equalsIgnoreCase(fallbackUri.getScheme()) && this.isRemoteHttpUri(this.uri);
-            this.mrl = MediaAPI.mrl(this.playbackUri);
+            this.mrl = PlayerAPI.mrl(this.playbackUri);
             this.mrlWaitTicks = 0;
             this.mrlReloadAttempted = false;
             this.failedToCreatePlayer = false;
