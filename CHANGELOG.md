@@ -1,3 +1,6 @@
+# RELEASE 1.2.2
+- Disable WaterVision's persistent HTTP video cache by default. Set cacheVideos=true in config/watervision-client.properties to restore cache reuse and the full-download fallback.
+
 # RELEASE 1.2.1
 - Play relative file paths inside the recipient's game instance using the existing server command.
 - Remove client-side playback commands and report missing or unreadable local videos.

@@ -109,9 +109,11 @@ public class VisionScreen extends Screen {
         this.gameBackground = new FadeBackground(gameFadeDuration);
         this.videoBackground = new FadeBackground(videoFadeDuration);
         this.videoBackground.forceFadeIn();
-        this.mediaCache = new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"));
         // A cache file cannot stand in for the origin's site-list decision.
-        if (this.isRemoteHttpUri(uri) && !siteListsEnabled()) {
+        this.mediaCache = this.isRemoteHttpUri(uri) && VisionClientSettings.cacheVideos() && !siteListsEnabled()
+                ? new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"))
+                : null;
+        if (this.mediaCache != null) {
             this.startCacheTask(() -> {
                 try {
                     final URI cached = this.mediaCache.findCached(uri);
@@ -138,7 +140,7 @@ public class VisionScreen extends Screen {
     private boolean attemptPlaybackFallback(final String reason) {
         if ((this.mrl != null && this.mrl.status() == MRL.Status.BLOCKED)
                 || (this.isRemoteHttpUri(this.uri) && siteListsEnabled())) return false;
-        if (this.cachedPlayback) {
+        if (this.cachedPlayback && this.mediaCache != null) {
             this.cachedPlayback = false;
             this.releasePlayerOnly();
             this.startCacheTask(() -> {
@@ -616,7 +618,8 @@ public class VisionScreen extends Screen {
             this.mrlWaitTicks = 0;
             this.mrlReloadAttempted = false;
         } catch (final IOException exception) {
-            WaterVision.LOGGER.warn("WaterVision proxy creation failed; downloading local copy", exception);
+            WaterVision.LOGGER.warn("WaterVision proxy creation failed for {}", this.uri, exception);
+            if (this.mediaCache == null) return false;
             this.fullDownloadFallbackAttempted = true;
             this.startCacheTask(() -> this.mediaCache.downloadRemoteToCache(this.uri));
         }
@@ -624,7 +627,7 @@ public class VisionScreen extends Screen {
     }
 
     private boolean startFullDownloadFallback(final String reason) {
-        if (this.fullDownloadFallbackAttempted || !VisionStreamingProxy.isProxyUri(this.playbackUri)) return false;
+        if (this.mediaCache == null || this.fullDownloadFallbackAttempted || !VisionStreamingProxy.isProxyUri(this.playbackUri)) return false;
         this.fullDownloadFallbackAttempted = true;
         WaterVision.LOGGER.warn("WaterVision streaming proxy failed [{}], waiting for full cache download fallback: reason={}, proxyUri={}, originalUri={}", BUILD_TAG, reason, this.playbackUri, this.uri);
         this.releasePlayerOnly();
@@ -654,7 +657,7 @@ public class VisionScreen extends Screen {
     }
 
     private void cancelLoading() {
-        this.mediaCache.cancel();
+        if (this.mediaCache != null) this.mediaCache.cancel();
         if (this.cacheTask != null) this.cacheTask.cancel(true);
         this.cacheTask = null;
         this.cacheDownloadFuture = null;

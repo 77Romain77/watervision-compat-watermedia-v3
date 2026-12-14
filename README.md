@@ -22,7 +22,20 @@ The client dependency on WaterMedia is pinned to 3.0.4; test subsequent releases
 
 ### HTTP proxy and persistent cache
 
-With WaterMedia site lists disabled, WaterVision keeps the existing fallback chain for direct remote videos:
+WaterVision's disk cache is disabled by default. With the game closed, edit the instance's
+`config/watervision-client.properties` to change it:
+
+```properties
+cacheVideos=false
+```
+
+With the default, WaterVision tries native HTTP(S) streaming and then the streaming proxy when
+allowed by WaterMedia's site lists. It does not read or write its video cache, and it does not
+download a full file as a fallback. Existing cache files stay on disk. A video's configured
+HTTP(S) browser link can still be shown when playback closes. Local files are played directly.
+
+Set `cacheVideos=true` to restore the following chain for direct HTTP(S) videos when WaterMedia
+site lists are disabled. This setting does not affect WaterMedia's own cache:
 
 ```text
 1. Check for a valid local cache before opening any remote player (validation capped at 5 seconds).

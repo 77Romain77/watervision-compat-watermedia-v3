@@ -12,15 +12,26 @@ import java.util.Properties;
 
 public final class VisionClientSettings {
     private static final Path CONFIG_PATH = FMLPaths.CONFIGDIR.get().resolve("watervision-client.properties");
+    private static final String CACHE_VIDEOS_KEY = "cacheVideos";
     private static final String CINEMATIC_VOLUME_KEY = "cinematicVolume";
     private static final int DEFAULT_CINEMATIC_VOLUME = 100;
     private static final int MIN_VOLUME = 0;
     private static final int MAX_VOLUME = 100;
 
     private static boolean loaded;
+    private static boolean cacheVideos;
     private static int cinematicVolume = DEFAULT_CINEMATIC_VOLUME;
 
     private VisionClientSettings() {}
+
+    public static void initialize() {
+        loadIfNeeded();
+    }
+
+    public static boolean cacheVideos() {
+        loadIfNeeded();
+        return cacheVideos;
+    }
 
     public static int cinematicVolume() {
         loadIfNeeded();
@@ -52,6 +63,7 @@ public final class VisionClientSettings {
             }
         }
 
+        cacheVideos = Boolean.parseBoolean(properties.getProperty(CACHE_VIDEOS_KEY, "false").trim());
         cinematicVolume = parseVolume(properties.getProperty(CINEMATIC_VOLUME_KEY), DEFAULT_CINEMATIC_VOLUME);
         save();
     }
@@ -67,6 +79,7 @@ public final class VisionClientSettings {
 
     private static void save() {
         final Properties properties = new Properties();
+        properties.setProperty(CACHE_VIDEOS_KEY, Boolean.toString(cacheVideos));
         properties.setProperty(CINEMATIC_VOLUME_KEY, String.valueOf(cinematicVolume));
 
         try {
