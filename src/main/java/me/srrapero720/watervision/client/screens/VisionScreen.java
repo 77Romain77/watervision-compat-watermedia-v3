@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.srrapero720.watervision.WaterVision;
 import me.srrapero720.watervision.WaterVisionClient;
 import me.srrapero720.watervision.client.VisionClientSettings;
+import me.srrapero720.watervision.common.config.WaterVisionServerConfig;
 import me.srrapero720.watervision.client.render.TextureWrapper;
 import me.srrapero720.watervision.client.screens.widgets.FadeBackground;
 import net.minecraft.client.Minecraft;
@@ -66,6 +67,7 @@ public class VisionScreen extends Screen {
     private TextureWrapper textureWrapper;
     private Status status = Status.OPENING_GAME;
     private boolean failedToCreatePlayer;
+    private boolean localFailureReported;
     private boolean released;
     private boolean resumeRequested;
     private int resumeDelayTicks;
@@ -108,9 +110,11 @@ public class VisionScreen extends Screen {
         this.gameBackground = new FadeBackground(gameFadeDuration);
         this.videoBackground = new FadeBackground(videoFadeDuration);
         this.videoBackground.forceFadeIn();
-        this.mediaCache = new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"));
         // A cache file cannot stand in for the origin's site-list decision.
-        if (this.isRemoteHttpUri(uri) && !siteListsEnabled()) {
+        this.mediaCache = this.isRemoteHttpUri(uri) && WaterVisionServerConfig.cacheVideos() && !siteListsEnabled()
+                ? new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"))
+                : null;
+        if (this.mediaCache != null) {
             this.startCacheTask(() -> {
                 try {
                     final URI cached = this.mediaCache.findCached(uri);
@@ -137,7 +141,7 @@ public class VisionScreen extends Screen {
     private boolean attemptPlaybackFallback(final String reason) {
         if ((this.mrl != null && this.mrl.status() == MRL.Status.BLOCKED)
                 || (this.isRemoteHttpUri(this.uri) && siteListsEnabled())) return false;
-        if (this.cachedPlayback) {
+        if (this.cachedPlayback && this.mediaCache != null) {
             this.cachedPlayback = false;
             this.releasePlayerOnly();
             this.startCacheTask(() -> {
@@ -155,10 +159,18 @@ public class VisionScreen extends Screen {
     }
 
     private void failBeforePlayer(final String reason, final MRL.Status mrlStatus) {
+        if (mrlStatus != MRL.Status.BLOCKED) this.reportLocalFailure();
         this.failedToCreatePlayer = true;
         WaterVision.LOGGER.error("WaterVision player preparation failed [{}]: reason={}, mrlStatus={}, exception={}, uri={}",
                 BUILD_TAG, reason, mrlStatus, this.mrl == null ? null : this.mrl.exception(), this.playbackUri);
         this.status = Status.CLOSING_VIDEO;
+    }
+
+    private void reportLocalFailure() {
+        if (this.localFailureReported || !"file".equalsIgnoreCase(this.uri.getScheme())) return;
+        this.localFailureReported = true;
+        Minecraft.getInstance().getChatListener().handleSystemMessage(
+                Component.literal("Impossible de lire la vidéo locale."), false);
     }
 
     private boolean reloadMrl(final String reason) {
@@ -262,6 +274,7 @@ public class VisionScreen extends Screen {
         this.videoPlayer = PlayerAPI.player(this.mrl, this::createGfxEngine, this::createSfxEngine);
         if (this.videoPlayer == null) {
             if (this.attemptPlaybackFallback("create-player-null")) return;
+            this.reportLocalFailure();
             this.failedToCreatePlayer = true;
             WaterVision.LOGGER.error("WaterMedia failed to create a player [{}] for {}", BUILD_TAG, this.playbackUri);
             this.status = Status.CLOSING_VIDEO;
@@ -281,6 +294,7 @@ public class VisionScreen extends Screen {
         if (!this.videoPlayer.startPaused()) {
             WaterVision.LOGGER.error("WaterMedia refused startPaused [{}] for {}", BUILD_TAG, this.playbackUri);
             if (this.attemptPlaybackFallback("start-paused-refused")) return;
+            this.reportLocalFailure();
             this.releasePlayerOnly();
             this.failedToCreatePlayer = true;
             this.status = Status.CLOSING_VIDEO;
@@ -479,6 +493,7 @@ public class VisionScreen extends Screen {
                 WaterVision.LOGGER.error("WaterVision player entered ERROR before first texture [{}]: wmStatus={}, texture={}, size={}x{}, uri={}, originalUri={}",
                         BUILD_TAG, this.videoPlayer.status(), this.videoPlayer.texture(), this.videoPlayer.width(), this.videoPlayer.height(), this.playbackUri, this.uri);
                 if (this.attemptPlaybackFallback("player-error-before-first-texture")) return;
+                this.reportLocalFailure();
                 this.status = Status.CLOSING_VIDEO;
                 return;
             }
@@ -494,6 +509,7 @@ public class VisionScreen extends Screen {
                 this.waitLogged = true;
                 WaterVision.LOGGER.error("WaterVision first frame still missing [{}]: status={}, texture={}, size={}x{}, uri={}", BUILD_TAG, this.videoPlayer.status(), this.videoPlayer.texture(), this.videoPlayer.width(), this.videoPlayer.height(), this.playbackUri);
                 if (this.attemptPlaybackFallback("first-frame-timeout")) return;
+                this.reportLocalFailure();
                 this.releasePlayerOnly();
                 this.failedToCreatePlayer = true;
                 this.status = Status.CLOSING_VIDEO;
@@ -514,7 +530,10 @@ public class VisionScreen extends Screen {
                 }
             }
             case OPENING_VIDEO -> {
-                if (this.videoPlayer != null && this.videoBackground.isFadedOut() && (this.videoPlayer.ended() || this.videoPlayer.stopped() || this.videoPlayer.error())) this.status = Status.CLOSING_VIDEO;
+                if (this.videoPlayer != null && this.videoBackground.isFadedOut() && (this.videoPlayer.ended() || this.videoPlayer.stopped() || this.videoPlayer.error())) {
+                    if (this.videoPlayer.error()) this.reportLocalFailure();
+                    this.status = Status.CLOSING_VIDEO;
+                }
             }
             case CLOSING_VIDEO -> {
                 if (this.videoBackground.isFadedIn()) this.status = Status.CLOSING_GAME;
@@ -553,6 +572,7 @@ public class VisionScreen extends Screen {
             return true;
         }
         if (this.attemptPlaybackFallback("resume-refused-after-retries")) return false;
+        this.reportLocalFailure();
         this.releasePlayerOnly();
         this.failedToCreatePlayer = true;
         this.status = Status.CLOSING_VIDEO;
@@ -599,7 +619,8 @@ public class VisionScreen extends Screen {
             this.mrlWaitTicks = 0;
             this.mrlReloadAttempted = false;
         } catch (final IOException exception) {
-            WaterVision.LOGGER.warn("WaterVision proxy creation failed; downloading local copy", exception);
+            WaterVision.LOGGER.warn("WaterVision proxy creation failed for {}", this.uri, exception);
+            if (this.mediaCache == null) return false;
             this.fullDownloadFallbackAttempted = true;
             this.startCacheTask(() -> this.mediaCache.downloadRemoteToCache(this.uri));
         }
@@ -607,7 +628,7 @@ public class VisionScreen extends Screen {
     }
 
     private boolean startFullDownloadFallback(final String reason) {
-        if (this.fullDownloadFallbackAttempted || !VisionStreamingProxy.isProxyUri(this.playbackUri)) return false;
+        if (this.mediaCache == null || this.fullDownloadFallbackAttempted || !VisionStreamingProxy.isProxyUri(this.playbackUri)) return false;
         this.fullDownloadFallbackAttempted = true;
         WaterVision.LOGGER.warn("WaterVision streaming proxy failed [{}], waiting for full cache download fallback: reason={}, proxyUri={}, originalUri={}", BUILD_TAG, reason, this.playbackUri, this.uri);
         this.releasePlayerOnly();
@@ -637,7 +658,7 @@ public class VisionScreen extends Screen {
     }
 
     private void cancelLoading() {
-        this.mediaCache.cancel();
+        if (this.mediaCache != null) this.mediaCache.cancel();
         if (this.cacheTask != null) this.cacheTask.cancel(true);
         this.cacheTask = null;
         this.cacheDownloadFuture = null;

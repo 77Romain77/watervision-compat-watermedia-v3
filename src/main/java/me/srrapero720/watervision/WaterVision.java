@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -37,11 +36,6 @@ public class WaterVision {
     @SubscribeEvent
     public static void onCommandsRegister(final RegisterCommandsEvent event) {
         VisionCommands.register(event.getDispatcher());
-    }
-
-    @SubscribeEvent
-    public static void onClientCommandsRegister(final RegisterClientCommandsEvent event) {
-        VisionCommands.registerClient(event.getDispatcher());
     }
 
     @SubscribeEvent

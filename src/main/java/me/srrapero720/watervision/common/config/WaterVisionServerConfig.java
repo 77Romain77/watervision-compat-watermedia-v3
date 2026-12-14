@@ -8,6 +8,7 @@ public final class WaterVisionServerConfig {
     public static final String DEFAULT_FALLBACK_HOVER_COLOR = "#5DADE2";
 
     public static final ForgeConfigSpec SPEC;
+    private static final ForgeConfigSpec.BooleanValue CACHE_VIDEOS;
     public static final ForgeConfigSpec.BooleanValue FALLBACK_MESSAGE_ENABLED;
     public static final ForgeConfigSpec.ConfigValue<String> FALLBACK_MESSAGE_JSON;
     public static final ForgeConfigSpec.ConfigValue<String> FALLBACK_HOVER_TEXT;
@@ -15,6 +16,12 @@ public final class WaterVisionServerConfig {
 
     static {
         final ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+
+        builder.push("video_cache");
+        CACHE_VIDEOS = builder
+                .comment("Autorise la réutilisation du cache vidéo WaterVision et le téléchargement complet de secours pour les URL HTTP(S).")
+                .define("cacheVideos", false);
+        builder.pop();
 
         builder.push("fallback_message");
 
@@ -46,6 +53,11 @@ public final class WaterVisionServerConfig {
 
         builder.pop();
         SPEC = builder.build();
+    }
+
+    public static boolean cacheVideos() {
+        // Old servers do not send this key. No config, or no key, means disabled.
+        return SPEC.isLoaded() && CACHE_VIDEOS.get();
     }
 
     private static boolean isValidHexColor(final Object value) {

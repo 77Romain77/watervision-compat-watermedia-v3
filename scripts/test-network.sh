@@ -19,5 +19,8 @@ javac --release 17 --add-modules jdk.httpserver -d "$test_dir" \
     "$test_dir/me/srrapero720/watervision/WaterVision.java" \
     "$repo_root/src/main/java/me/srrapero720/watervision/client/screens/VisionMediaCache.java" \
     "$repo_root/src/main/java/me/srrapero720/watervision/client/screens/VisionStreamingProxy.java" \
+    "$repo_root/src/main/java/me/srrapero720/watervision/client/VideoSource.java" \
+    "$repo_root/tests/files/VideoSourceTest.java" \
     "$repo_root/tests/network/NetworkRegressionTest.java"
 java --add-modules jdk.httpserver -cp "$test_dir" me.srrapero720.watervision.client.screens.NetworkRegressionTest
+java -cp "$test_dir" me.srrapero720.watervision.client.VideoSourceTest
