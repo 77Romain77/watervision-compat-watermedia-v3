@@ -9,18 +9,18 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.watermedia.api.media.MRL;
-import org.watermedia.api.media.MediaAPI;
-import org.watermedia.api.media.engines.ALEngine;
-import org.watermedia.api.media.engines.GLEngine;
-import org.watermedia.api.media.players.MediaPlayer;
+import org.watermedia.api.player.MRL;
+import org.watermedia.api.player.PlayerAPI;
+import org.watermedia.api.player.ALEngine;
+import org.watermedia.api.player.GLEngine;
+import org.watermedia.api.player.MediaPlayer;
 
 import java.net.URI;
 import java.util.Objects;
 
 @Mod.EventBusSubscriber(modid = WaterVision.ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class VisionOverlay {
-    private static final String BUILD_TAG = "overlay-watermedia-023-debug";
+    private static final String BUILD_TAG = "overlay-watermedia-304-debug";
     private static final int PADDING = 8;
     private static MediaPlayer player;
     private static MRL mrl;
@@ -46,7 +46,7 @@ public class VisionOverlay {
         if (!Objects.equals(activeUri, uri)) {
             releaseOverlay();
             activeUri = uri;
-            mrl = MediaAPI.mrl(uri);
+            mrl = PlayerAPI.mrl(uri);
             failureReported = false;
             WaterVision.LOGGER.info("WaterVision overlay opened [{}] for {}", BUILD_TAG, activeUri);
         }
@@ -103,19 +103,20 @@ public class VisionOverlay {
 
         if (mrlStatus == MRL.Status.EXPIRED || mrlStatus == MRL.Status.FORGOTTEN) {
             WaterVision.LOGGER.warn("WaterVision overlay MRL renewed [{}]: status={}, uri={}", BUILD_TAG, mrlStatus, activeUri);
-            mrl = MediaAPI.mrl(activeUri);
+            mrl = mrl.reload();
             return;
         }
 
         if (mrlStatus != MRL.Status.LOADED) {
-            reportFailure("Failed to load a video overlay");
+            reportFailure(mrlStatus == MRL.Status.BLOCKED
+                    ? "Cette vidéo est bloquée par WaterMedia." : "Failed to load a video overlay");
             WaterVision.LOGGER.error("WaterVision overlay MRL failed [{}]: status={}, exception={}, uri={}", BUILD_TAG, mrlStatus, mrl.exception(), activeUri);
             releaseOverlay();
             uri = null;
             return;
         }
 
-        player = MediaAPI.createPlayer(mrl, VisionOverlay::createGfxEngine, VisionOverlay::createSfxEngine);
+        player = PlayerAPI.player(mrl, VisionOverlay::createGfxEngine, VisionOverlay::createSfxEngine);
         if (player == null) {
             reportFailure("Failed to create a video overlay player");
             WaterVision.LOGGER.error("WaterMedia v3 failed to create an overlay player [{}] for: {}", BUILD_TAG, activeUri);
@@ -138,11 +139,11 @@ public class VisionOverlay {
     }
 
     private static GLEngine createGfxEngine() {
-        return MediaAPI.glEngine(Thread.currentThread(), Minecraft.getInstance());
+        return PlayerAPI.glEngine(Thread.currentThread(), Minecraft.getInstance());
     }
 
     private static ALEngine createSfxEngine() {
-        return MediaAPI.alEngine();
+        return PlayerAPI.alEngine();
     }
 
     private static void reportFailure(final String message) {

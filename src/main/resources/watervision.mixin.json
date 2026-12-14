@@ -13,7 +13,6 @@
     "MinecraftMixin",
     "SoundEngineMixin",
     "VisionScreenAudioMixin",
-    "VisionScreenDecoderFallbackMixin",
     "VisionScreenFallbackMessageMixin"
   ],
   "injectors": {

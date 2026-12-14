@@ -1,79 +1,66 @@
-# WaterVision — WaterMedia 3.0.0.23 compatibility branch
+# WaterVision TFOT 1.2.3 - WaterMedia 3.0.4
 
-WaterVision is a Minecraft Forge 1.20.1 mod used to play fullscreen cinematic videos and video overlays in-game through commands.
-
-This branch targets **WaterMedia 3.0.0.23** and keeps the TFOT cinematic improvements developed on the 3.0.0.21 branch.
+WaterVision plays fullscreen cinematics and video overlays in Minecraft Forge 1.20.1.
 
 ## Target environment
 
-```text
-Minecraft Forge 1.20.1
-WaterMedia 3.0.0.23
-A WaterMedia Binaries build compatible with WaterMedia 3.0.0.23
-Optional: Simple Voice Chat 1.20.1-2.6.16 / voicechat_api 2.6.13+
-Optional: RegionMusic Client with RegionMusicClientApi
-```
+- Minecraft 1.20.1, Forge 47.4.6 in development, Java 17.
+- WaterMedia 3.0.4 and WaterMedia Binaries 3.0.4 on the client.
+- WaterVision TFOT on the client and on the server that sends playback commands.
+- Optional: Simple Voice Chat 1.20.1-2.6.16 / voicechat_api 2.6.13+ and RegionMusic Client.
 
-The WaterMedia dependency is deliberately restricted to:
+The client dependency on WaterMedia is pinned to 3.0.4; test subsequent releases before widening it. FFmpeg Binaries is required client-side only. Do not mix the former 3.0.0.23 jars with this build.
 
-```text
-[3.0.0.23,3.0.0.24)
-```
+## Quick start for TFOT
 
-WaterMedia 3.0.0.22 and 3.0.0.23 introduced binary-breaking API changes. Pinning the range prevents Forge from loading this build with a future incompatible version without recompiling WaterVision.
-
-## Branch status
-
-- Forge 1.20.1 compilation: passing.
-- WaterMedia 3.0.0.23 API migration: complete.
-- Runtime validation in the TFOT modpack: required before production deployment.
-- Older WaterMedia compatibility branches remain untouched.
-
-Expected fullscreen cinematic build tag:
+1. Install WaterVision TFOT 1.2.3 on the client and on the server for normal deployment. Clients also need WaterMedia 3.0.4 and WaterMedia Binaries 3.0.4.
+2. Use the launcher to install each cinematic in the player's Minecraft instance, either at its root or in a folder such as `tfot_video/`.
+3. Run the server command from the console, an authorized script, or as an operator with permission level 4:
 
 ```text
-[cinematic-ui-watermedia-023-streaming-proxy-safe]
+/playvideo "tfot_video/Maître Crystal_v2.mp4" 7Romain7
 ```
 
-Expected overlay build tag:
+The server sends the path; each targeted client plays its own copy. No download or browser link is used for local videos. A 1.2.3 client can test local playback on an older compatible server without restarting it, but the server needs 1.2.3 to control the cache setting.
 
-```text
-[overlay-watermedia-023-debug]
-```
+## WaterMedia 3.0.4 migration
 
-Expected proxy build tag:
-
-```text
-[streaming-proxy-003]
-```
-
-## WaterMedia 3.0.0.23 migration
-
-The fullscreen player and overlay now use the current API:
-
-- `MediaAPI.mrl(URI)` instead of the removed `MediaAPI.getMRL(URI)`.
-- `MediaAPI.createPlayer(...)` for player creation.
-- `MediaAPI.glEngine(Thread, Executor)` instead of `GLEngine.Builder`.
-- `MediaAPI.alEngine()` instead of `ALEngine.buildDefault()`.
-- The boolean results returned by `start()` and `startPaused()` are checked.
-- A refused fullscreen startup enters the existing proxy/cache fallback chain.
-- A refused overlay startup closes the overlay cleanly and reports the failure.
-
-WaterMedia now owns the OpenGL state handling used by its video engine. WaterVision no longer provides manual `GlStateManager` callbacks to `GLEngine`.
+- Fullscreen and overlay playback use `PlayerAPI`; FFmpeg readiness uses `CodecsAPI`.
+- WaterMedia controls hardware decoding and its fallback to software. If black frames persist on a particular GPU, compare against `hardwareAccel = false` under `[codecs.ffmpeg]` in the client's `config/watermedia.toml`, with the game restarted.
+- WaterVision honors WaterMedia's blocked status. When a WaterMedia site list is enabled, WaterVision defers to the native player for remote URLs so it cannot change the site being checked by sending the media through localhost or a file.
+- Server commands, packet formats and cinematic UI are retained. Playback commands on the client have been removed.
 
 ## Fullscreen cinematic features
 
 ### HTTP proxy and persistent cache
 
-WaterVision keeps the existing fallback chain for direct remote videos:
+WaterVision's disk cache is disabled by default. On the dedicated server, stop the server
+and edit `<world>/serverconfig/watervision-server.toml`, then restart it so Forge loads
+and syncs the server settings:
+
+```toml
+[video_cache]
+cacheVideos = false
+```
+
+With the default, WaterVision tries native HTTP(S) streaming and then the streaming proxy when
+allowed by WaterMedia's site lists. It does not read or write its video cache, and it does not
+download a full file as a fallback. Existing cache files stay on disk. A video's configured
+HTTP(S) browser link can still be shown when playback closes. Local files are played directly.
+
+Only the server setting applies in multiplayer. A missing setting or unavailable server
+config leaves the cache disabled, including when a new client joins an older server.
+The client file `config/watervision-client.properties` remains for volume; a legacy `cacheVideos` entry has no effect.
+
+Set `cacheVideos = true` on the server to restore the following chain for direct HTTP(S) videos when WaterMedia
+site lists are disabled. This setting does not affect WaterMedia's own cache:
 
 ```text
-1. Try the original remote URL.
-2. If playback fails before the first frame, inspect the local cache.
-3. Play a valid cached file immediately when available.
-4. Otherwise start the local 127.0.0.1 streaming proxy.
-5. Download the full video into the persistent cache in the background.
-6. If proxy playback also fails, wait for the complete local file and retry it.
+1. Check for a valid local cache before opening any remote player (validation capped at 5 seconds).
+2. If no usable cache exists, try native WaterMedia streaming from the original URL.
+3. If native playback fails before the first frame, use the local 127.0.0.1 streaming proxy.
+4. Only if proxy playback fails, stop its transfers and download one complete local file.
+5. Play the complete cached file. An unreadable initial cache falls back to native streaming.
 ```
 
 The cache is stored in:
@@ -88,7 +75,18 @@ Cached files are validated with the available remote metadata:
 - `Last-Modified`
 - `Content-Length`
 
-Incomplete downloads are rejected.
+Incomplete downloads are rejected and temporary files are cleaned up on failure/cancellation.
+There is no background full download during native or proxy streaming. Consequently,
+successful streaming does not populate WaterVision's persistent cache; the complete-download
+fallback does. Skipping/closing a cinematic interrupts cache requests and closes proxy transfers.
+The proxy forwards the upstream `Accept-Ranges` header instead of claiming range support.
+
+After 15 seconds without a first image, a wrapped French loading message explains that the
+connection or video host may be slow. The timer spans retries and does not change their thresholds.
+Cache HTTP connections are bounded to 5 seconds and complete downloads to 10 minutes.
+
+Run `bash scripts/test-network.sh` with Java 17 for the local HTTP regression tests.
+Full rendering and native WaterMedia behavior still require in-game testing.
 
 ### Playback controls
 
@@ -140,34 +138,32 @@ The integration is reflection-based, so RegionMusic remains optional. No Minecra
 
 ## Commands
 
-### `/video`
+### `/playvideo`
 
 ```text
-/video <"url"> <targets> [volume] [speed] [stretch_video] [game_fade_duration] [video_fade_duration] [allow_controls] [allow_exit]
+/playvideo <"source"> <targets> [volume] [speed] [stretch_video] [game_fade_duration] [video_fade_duration] [allow_controls] [allow_exit]
 ```
 
-Example:
+This server command uses the existing permission checks. A source may be an existing WaterMedia URI or a relative file path.
+The receiving client resolves relative paths inside its own Minecraft instance. Spaces and accents can be used as written.
+Only HTTP and HTTPS sources can display the browser link at the end of playback.
 
 ```text
-/video "https://example.com/video.mp4" @a 100 1.0 false 20.0 20.0 true true
+/playvideo "Maître Crystal_v2.mp4" 7Romain7
+/playvideo "cinematiques/quetes/Maître Crystal_v2.mp4" 7Romain7
+/playvideo "https://example.com/video.mp4" 7Romain7
 ```
 
-### `/videoclient`
-
-```text
-/videoclient <"url">
-```
-
-Plays a fullscreen video only on the local client.
+The server also provides `/stopvideo <targets>`, `/playoverlay "<url>" <targets>`, and `/stopoverlay <targets>`. There are no client-side playback commands.
 
 ## Runtime validation checklist
 
 Before deploying this branch, test:
 
-1. Client startup with WaterMedia 3.0.0.23 and its compatible binaries.
+1. Client startup with WaterMedia 3.0.4 and Binaries 3.0.4.
 2. A direct remote MP4.
-3. A cached MP4.
-4. Proxy fallback and complete-download fallback.
+3. A local MP4, at the instance root and in a subfolder, with spaces and accents in the filename.
+4. Proxy fallback with caching off; cache reuse and full-download fallback with caching enabled.
 5. Pause, resume, seek, volume and hold-to-skip.
 6. Natural video completion and forced closure.
 7. Several consecutive cinematics to verify resource release.
@@ -180,10 +176,10 @@ Before deploying this branch, test:
 Useful successful log entries include:
 
 ```text
-WaterVision player created [cinematic-ui-watermedia-023-streaming-proxy-safe]
-WaterVision player resume requested [cinematic-ui-watermedia-023-streaming-proxy-safe]
-WaterVision first frame ready [cinematic-ui-watermedia-023-streaming-proxy-safe]
-WaterVision first video texture rendered [cinematic-ui-watermedia-023-streaming-proxy-safe]
+WaterVision player created [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision player resumed [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision first frame ready [cinematic-ui-watermedia-304-sequential-loading]
+WaterVision first video texture rendered [cinematic-ui-watermedia-304-sequential-loading]
 WaterVision RegionMusic compatibility enabled
 WaterVision RegionMusic pause: active=true
 WaterVision RegionMusic pause: active=false

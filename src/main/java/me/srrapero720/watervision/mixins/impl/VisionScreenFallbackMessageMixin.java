@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.watermedia.api.player.MRL;
 
 import java.net.URI;
 
@@ -25,6 +26,9 @@ public abstract class VisionScreenFallbackMessageMixin {
     @Shadow(remap = false)
     @Final
     private URI uri;
+
+    @Shadow(remap = false)
+    private MRL mrl;
 
     @Unique
     private boolean watervision$fallbackMessageShown;
@@ -39,6 +43,9 @@ public abstract class VisionScreenFallbackMessageMixin {
 
             final Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.player == null || this.uri == null) return;
+
+            if (!"https".equalsIgnoreCase(this.uri.getScheme()) && !"http".equalsIgnoreCase(this.uri.getScheme())) return;
+            if (this.mrl != null && this.mrl.status() == MRL.Status.BLOCKED) return;
 
             final String url = this.uri.toString();
             final MutableComponent message = this.watervision$parseMessage(

@@ -21,6 +21,13 @@ issueTrackerURL="https://github.com/${github}/issues" #optional
     side="CLIENT"
 
 [[dependencies.${modid}]]
+    modId="watermedia_binaries"
+    mandatory=true
+    versionRange="${watermediabinariesrange}"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${modid}]]
     modId="voicechat_api"
     mandatory=false
     versionRange="[${voicechat_api_version},)"

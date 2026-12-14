@@ -3,15 +3,18 @@ package me.srrapero720.watervision;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import me.srrapero720.watervision.client.screens.VisionScreen;
+import me.srrapero720.watervision.client.VideoSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 
 import java.net.URI;
+import java.io.IOException;
 
 public class WaterVisionClient {
     public static final int DEF_VOLUME = 100;
@@ -24,8 +27,16 @@ public class WaterVisionClient {
 
 
     @OnlyIn(Dist.CLIENT)
-    public static void openScreen(final URI uri, final int volume, final float speed, final boolean stretchVideo, final float gameFadeDuration, final float videoFadeDuration, final boolean controls, final boolean exit) {
-        Minecraft.getInstance().setScreen(new VisionScreen(uri, volume, speed, stretchVideo, gameFadeDuration, videoFadeDuration, controls, exit));
+    public static void openScreen(final String source, final int volume, final float speed, final boolean stretchVideo, final float gameFadeDuration, final float videoFadeDuration, final boolean controls, final boolean exit) {
+        final Minecraft client = Minecraft.getInstance();
+        final URI uri;
+        try {
+            uri = VideoSource.resolve(client.gameDirectory.toPath(), source);
+        } catch (final IOException | IllegalArgumentException exception) {
+            client.getChatListener().handleSystemMessage(Component.literal(exception.getMessage()), false);
+            return;
+        }
+        client.setScreen(new VisionScreen(uri, volume, speed, stretchVideo, gameFadeDuration, videoFadeDuration, controls, exit));
     }
 
     @OnlyIn(Dist.CLIENT)
