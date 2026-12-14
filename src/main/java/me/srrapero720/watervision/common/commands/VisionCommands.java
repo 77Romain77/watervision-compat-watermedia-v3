@@ -8,16 +8,11 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import me.srrapero720.watervision.WaterVision;
-import me.srrapero720.watervision.WaterVisionClient;
 import me.srrapero720.watervision.common.network.*;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-
-import java.net.URI;
 
 public class VisionCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -75,90 +70,6 @@ public class VisionCommands {
                         .executes(VisionCommands::closeVideoOverlay)
                 )
         );
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    public static void registerClient(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("playvideoclient")
-                .requires(source -> source.getEntity() != null)
-                .then(Commands.argument("url", StringArgumentType.string())
-                        .executes(VisionCommands::openVideoScreenClient)
-                        .then(Commands.argument("volume", IntegerArgumentType.integer(0, 100))
-                                .executes(VisionCommands::openVideoScreenClient)
-                                .then(Commands.argument("speed", FloatArgumentType.floatArg(0.25f, 2.0f))
-                                        .executes(VisionCommands::openVideoScreenClient)
-                                        .then(Commands.argument("stretch_video", BoolArgumentType.bool())
-                                                .executes(VisionCommands::openVideoScreenClient)
-                                        )
-                                )
-                        )
-                )
-        );
-
-        dispatcher.register(Commands.literal("playoverlayclient")
-                .requires(source -> source.getEntity() != null)
-                .then(Commands.argument("url", StringArgumentType.string())
-                        .executes(VisionCommands::openVideoOverlayClient)
-                )
-        );
-
-        dispatcher.register(Commands.literal("stopoverlayclient")
-                .requires(source -> source.getEntity() != null)
-                .executes(VisionCommands::closeVideoOverlayClient)
-        );
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static int openVideoScreenClient(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        try {
-            final var url = StringArgumentType.getString(context, "url");
-            final var volume = getIntOrDefault(context, "volume", 100);
-            final var speed = getFloatOrDefault(context, "speed", 1.0f);
-            final var stretchVideo = getBoolOrDefault(context, "stretch_video", false);
-
-            WaterVisionClient.openScreen(URI.create(url), volume, speed, stretchVideo, WaterVisionClient.DEF_GAME_FADE_DURATION, WaterVisionClient.DEF_VIDEO_FADE_DURATION, true, true);
-            return 0;
-        } catch (final Exception e) {
-            context.getSource().sendFailure(Component.literal("Failed to open video screen, see log for more details"));
-            WaterVision.LOGGER.error("Failed to execute /playvideoclient command", e);
-        }
-
-        return 1;
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static int openVideoOverlayClient(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        try {
-            final var url = StringArgumentType.getString(context, "url");
-
-            WaterVisionClient.openOverlay(URI.create(url));
-            return 0;
-        } catch (Exception e) {
-            context.getSource().sendFailure(Component.literal("Failed to open video screen, see console for more details"));
-            WaterVision.LOGGER.error("Failed to execute /playoverlay command", e);
-
-            if (e instanceof CommandSyntaxException) {
-                throw e;
-            }
-        }
-        return 1;
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    private static int closeVideoOverlayClient(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        try {
-
-            WaterVisionClient.closeOverlay();
-            return 0;
-        } catch (Exception e) {
-            context.getSource().sendFailure(Component.literal("Failed to open video screen, see console for more details"));
-            WaterVision.LOGGER.error("Failed to execute /playoverlay command", e);
-
-            if (e instanceof CommandSyntaxException) {
-                throw e;
-            }
-        }
-        return 1;
     }
 
     private static int openVideoScreen(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

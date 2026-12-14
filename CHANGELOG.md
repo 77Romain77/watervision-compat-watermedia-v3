@@ -1,3 +1,7 @@
+# RELEASE 1.2.1
+- Play relative file paths inside the recipient's game instance using the existing server command.
+- Remove client-side playback commands and report missing or unreadable local videos.
+
 # RELEASE 1.2.0
 - Port fullscreen and overlay playback to WaterMedia 3.0.4.
 - Require the matching WaterMedia Binaries generation on clients.

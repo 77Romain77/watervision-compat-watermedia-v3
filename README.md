@@ -16,7 +16,7 @@ The client dependency on WaterMedia is pinned to 3.0.4; test subsequent releases
 - Fullscreen and overlay playback use `PlayerAPI`; FFmpeg readiness uses `CodecsAPI`.
 - WaterMedia controls hardware decoding and its fallback to software. If black frames persist on a particular GPU, compare against `hardwareAccel = false` under `[codecs.ffmpeg]` in the client's `config/watermedia.toml`, with the game restarted.
 - WaterVision honors WaterMedia's blocked status. When a WaterMedia site list is enabled, WaterVision defers to the native player for remote URLs so it cannot change the site being checked by sending the media through localhost or a file.
-- Existing commands, packet formats and cinematic UI are retained. The local-file smoke test uses the existing client command with a file URI; it does not add a catalog or a new command.
+- Server commands, packet formats and cinematic UI are retained. Playback commands on the client have been removed.
 
 ## Fullscreen cinematic features
 
@@ -56,7 +56,6 @@ Cache HTTP connections are bounded to 5 seconds and complete downloads to 10 min
 
 Run `bash scripts/test-network.sh` with Java 17 for the local HTTP regression tests.
 Full rendering and native WaterMedia behavior still require in-game testing.
-Use `/playvideoclient "file:///C:/test/intro.mp4"` (adjust for your OS and file path) for a local smoke test.
 
 ### Playback controls
 
@@ -108,25 +107,21 @@ The integration is reflection-based, so RegionMusic remains optional. No Minecra
 
 ## Commands
 
-### `/video`
+### `/playvideo`
 
 ```text
-/video <"url"> <targets> [volume] [speed] [stretch_video] [game_fade_duration] [video_fade_duration] [allow_controls] [allow_exit]
+/playvideo <"source"> <targets> [volume] [speed] [stretch_video] [game_fade_duration] [video_fade_duration] [allow_controls] [allow_exit]
 ```
 
-Example:
+This server command uses the existing permission checks. A source may be an existing WaterMedia URI or a relative file path.
+The receiving client resolves relative paths inside its own Minecraft instance. Spaces and accents can be used as written.
+Only HTTP and HTTPS sources can display the browser link at the end of playback.
 
 ```text
-/video "https://example.com/video.mp4" @a 100 1.0 false 20.0 20.0 true true
+/playvideo "Maître Crystal_v2.mp4" 7Romain7
+/playvideo "cinematiques/quetes/Maître Crystal_v2.mp4" 7Romain7
+/playvideo "https://example.com/video.mp4" 7Romain7
 ```
-
-### `/videoclient`
-
-```text
-/videoclient <"url">
-```
-
-Plays a fullscreen video only on the local client.
 
 ## Runtime validation checklist
 

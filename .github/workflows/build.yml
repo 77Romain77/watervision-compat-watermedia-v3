@@ -11,6 +11,7 @@ on:
       - watermedia-3.0.4-compat
   pull_request:
     branches:
+      - watermedia-3.0.4-compat
       - 1.20.1
       - watermedia-3.0.0.23-compat
 
