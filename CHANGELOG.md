@@ -1,3 +1,6 @@
+# RELEASE 1.2.3
+- Move WaterVision video cache control to the synced server configuration. The client setting is ignored and caching defaults to off.
+
 # RELEASE 1.2.2
 - Disable WaterVision's persistent HTTP video cache by default. Set cacheVideos=true in config/watervision-client.properties to restore cache reuse and the full-download fallback.
 

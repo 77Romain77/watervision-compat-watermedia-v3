@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import me.srrapero720.watervision.WaterVision;
 import me.srrapero720.watervision.WaterVisionClient;
 import me.srrapero720.watervision.client.VisionClientSettings;
+import me.srrapero720.watervision.common.config.WaterVisionServerConfig;
 import me.srrapero720.watervision.client.render.TextureWrapper;
 import me.srrapero720.watervision.client.screens.widgets.FadeBackground;
 import net.minecraft.client.Minecraft;
@@ -110,7 +111,7 @@ public class VisionScreen extends Screen {
         this.videoBackground = new FadeBackground(videoFadeDuration);
         this.videoBackground.forceFadeIn();
         // A cache file cannot stand in for the origin's site-list decision.
-        this.mediaCache = this.isRemoteHttpUri(uri) && VisionClientSettings.cacheVideos() && !siteListsEnabled()
+        this.mediaCache = this.isRemoteHttpUri(uri) && WaterVisionServerConfig.cacheVideos() && !siteListsEnabled()
                 ? new VisionMediaCache(Minecraft.getInstance().gameDirectory.toPath().resolve("watervision-cache"))
                 : null;
         if (this.mediaCache != null) {

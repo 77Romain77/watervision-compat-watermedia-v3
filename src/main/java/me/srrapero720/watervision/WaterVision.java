@@ -1,6 +1,5 @@
 package me.srrapero720.watervision;
 
-import me.srrapero720.watervision.client.VisionClientSettings;
 import me.srrapero720.watervision.common.commands.VisionCommands;
 import me.srrapero720.watervision.common.config.WaterVisionServerConfig;
 import me.srrapero720.watervision.common.network.VisionNetwork;
@@ -60,7 +59,6 @@ public class WaterVision {
         @OnlyIn(Dist.CLIENT)
         public static void clientSetup(final FMLClientSetupEvent event) {
             LOGGER.debug("Client setup...");
-            event.enqueueWork(VisionClientSettings::initialize);
         }
     }
 
