@@ -1,4 +1,4 @@
-# WaterVision TFOT - WaterMedia 3.0.4
+# WaterVision TFOT 1.2.3 - WaterMedia 3.0.4
 
 WaterVision plays fullscreen cinematics and video overlays in Minecraft Forge 1.20.1.
 
@@ -10,6 +10,18 @@ WaterVision plays fullscreen cinematics and video overlays in Minecraft Forge 1.
 - Optional: Simple Voice Chat 1.20.1-2.6.16 / voicechat_api 2.6.13+ and RegionMusic Client.
 
 The client dependency on WaterMedia is pinned to 3.0.4; test subsequent releases before widening it. FFmpeg Binaries is required client-side only. Do not mix the former 3.0.0.23 jars with this build.
+
+## Quick start for TFOT
+
+1. Install WaterVision TFOT 1.2.3 on the client and on the server for normal deployment. Clients also need WaterMedia 3.0.4 and WaterMedia Binaries 3.0.4.
+2. Use the launcher to install each cinematic in the player's Minecraft instance, either at its root or in a folder such as `tfot_video/`.
+3. Run the server command from the console, an authorized script, or as an operator with permission level 4:
+
+```text
+/playvideo "tfot_video/Maître Crystal_v2.mp4" 7Romain7
+```
+
+The server sends the path; each targeted client plays its own copy. No download or browser link is used for local videos. A 1.2.3 client can test local playback on an older compatible server without restarting it, but the server needs 1.2.3 to control the cache setting.
 
 ## WaterMedia 3.0.4 migration
 
@@ -38,7 +50,7 @@ HTTP(S) browser link can still be shown when playback closes. Local files are pl
 
 Only the server setting applies in multiplayer. A missing setting or unavailable server
 config leaves the cache disabled, including when a new client joins an older server.
-The client properties file remains for volume; a legacy `cacheVideos` entry has no effect.
+The client file `config/watervision-client.properties` remains for volume; a legacy `cacheVideos` entry has no effect.
 
 Set `cacheVideos = true` on the server to restore the following chain for direct HTTP(S) videos when WaterMedia
 site lists are disabled. This setting does not affect WaterMedia's own cache:
@@ -142,14 +154,16 @@ Only HTTP and HTTPS sources can display the browser link at the end of playback.
 /playvideo "https://example.com/video.mp4" 7Romain7
 ```
 
+The server also provides `/stopvideo <targets>`, `/playoverlay "<url>" <targets>`, and `/stopoverlay <targets>`. There are no client-side playback commands.
+
 ## Runtime validation checklist
 
 Before deploying this branch, test:
 
 1. Client startup with WaterMedia 3.0.4 and Binaries 3.0.4.
 2. A direct remote MP4.
-3. A cached MP4.
-4. Proxy fallback and complete-download fallback.
+3. A local MP4, at the instance root and in a subfolder, with spaces and accents in the filename.
+4. Proxy fallback with caching off; cache reuse and full-download fallback with caching enabled.
 5. Pause, resume, seek, volume and hold-to-skip.
 6. Natural video completion and forced closure.
 7. Several consecutive cinematics to verify resource release.
